@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Joyy.Core;
 
 namespace Joyy.Platform;
@@ -145,6 +145,24 @@ public sealed class DeviceHider
             _hidHide.SetCloak(true);
 
         return journal.HiddenDevices.Count;
+    }
+
+    /// <summary>
+    /// Emergency exit for "Joyy.exe --restore": after the journal-based restore, also unhides any
+    /// DualSense HidHide still lists as hidden (a hide whose journal got lost, or one made by another
+    /// tool), so the controller always works when Joyy is not running. Returns how many were released.
+    /// </summary>
+    public int RestoreEverything()
+    {
+        using var _ = Enter();
+        RestoreLocked();
+        int released = 0;
+        foreach (var device in _hidHide.HiddenDevices().Where(DeviceIds.IsDualSenseInstancePath).ToList())
+        {
+            _hidHide.Unhide(device);
+            released++;
+        }
+        return released;
     }
 
     /// <summary>Makes the DualSense visible again and puts HidHide back the way Joyy found it.</summary>

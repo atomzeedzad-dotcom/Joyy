@@ -1,4 +1,4 @@
-using Joyy.Platform;
+﻿using Joyy.Platform;
 
 namespace Joyy.Platform.Tests;
 
@@ -239,6 +239,19 @@ public sealed class DeviceHiderTests : IDisposable
         })).ToArray();
         await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Empty(_hh.Hidden);
+    }
+
+    [Fact]
+    public void RestoreEverything_releases_a_hidden_DualSense_whose_journal_was_lost()
+    {
+        // Left hidden by an earlier run, no journal on disk (the case that leaves the pad dead when Joyy is closed).
+        _hh.Hidden.Add(UsbPad);
+        _hh.Hidden.Add(UsersOwnDevice);
+
+        int released = NewHider().RestoreEverything();
+
+        Assert.Equal(1, released);
+        Assert.Equal(new[] { UsersOwnDevice }, _hh.Hidden);
     }
 
     [Fact]

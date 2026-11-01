@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Joyy.Core;
 using Joyy.Platform;
 using Microsoft.Win32;
@@ -183,7 +183,7 @@ internal sealed class TrayApp : ApplicationContext, IAppActions
     {
         try
         {
-            StartupRegistration.Set(enabled, Environment.ProcessPath ?? Application.ExecutablePath);
+            StartupShortcut.Set(enabled, Environment.ProcessPath ?? Application.ExecutablePath);
             Report(HostEventKind.Info, enabled ? "Joyy will start with Windows" : "Joyy will no longer start with Windows");
             RefreshEnvironment();
         }
@@ -384,7 +384,7 @@ internal sealed class TrayApp : ApplicationContext, IAppActions
         }
         _form.SetEnvironment(new EnvView(DescribeHiding(), _conflicts, _viGEmInstalled, _hider is not null,
             _config.HideDualSense, _hidingActive && _host.IsRunning, _replugNeeded,
-            StartupRegistration.IsEnabled, _config.StartMinimized));
+            StartupShortcut.IsEnabled, _config.StartMinimized));
         _menuHide.Enabled = _hider is not null;
         _menuHide.Checked = _hider is not null && _config.HideDualSense;
     }

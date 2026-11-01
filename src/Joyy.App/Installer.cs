@@ -46,15 +46,15 @@ internal static class Installer
             CreateShortcut();
             RegisterUninstall();
             if (autostart is { } start)
-                StartupRegistration.Set(start, InstalledExe);
-            else if (StartupRegistration.IsEnabled)
-                StartupRegistration.Set(true, InstalledExe); // keep an existing choice, but point it at the installed copy
+                StartupShortcut.Set(start, InstalledExe);
+            else if (StartupShortcut.IsEnabled)
+                StartupShortcut.Set(true, InstalledExe); // keep an existing choice, but point it at the installed copy
 
             if (launch)
                 Process.Start(new ProcessStartInfo(InstalledExe) { UseShellExecute = false, WorkingDirectory = InstallDir })?.Dispose();
             if (!quiet)
                 MessageBox.Show("Joyy is installed.\n\nOpen it any time by typing \"Joyy\" in the Start menu search." +
-                                (StartupRegistration.IsEnabled
+                                (StartupShortcut.IsEnabled
                                     ? "\nIt starts with Windows, so your DualSense works as an Xbox controller without opening anything."
                                     : "\nTurn on \"Start Joyy with Windows\" in Joyy's Settings so the controller works without opening it first."),
                     "Joyy", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -79,7 +79,7 @@ internal static class Installer
                 new DeviceHider(new HidHideCli(cli), InstalledExe).Restore();
 
             File.Delete(StartMenuShortcut);
-            StartupRegistration.Set(false, InstalledExe);
+            StartupShortcut.Set(false, InstalledExe);
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
 
             // This exe may be the one being removed, so delete the folder from a helper once we exit.

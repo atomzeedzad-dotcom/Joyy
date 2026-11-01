@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Joyy.Platform;
 
 namespace Joyy.App;
@@ -44,7 +44,9 @@ internal static class Program
         using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         if (!first)
         {
-            showSignal.Set();
+            // A start with Windows (Run value and Startup shortcut both fire) must not pop the window up.
+            if (!Has(args, "--minimized"))
+                showSignal.Set();
             return 0;
         }
         using var quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
@@ -143,8 +145,8 @@ internal static class Program
             }
             var hider = new DeviceHider(new HidHideCli(cli), Environment.ProcessPath!);
             bool had = hider.HasPendingRestore;
-            hider.Restore();
-            MessageBox.Show(had ? "Your DualSense is visible to games again." : "Nothing to restore: Joyy has nothing hidden.", "Joyy");
+            int extra = hider.RestoreEverything();
+            MessageBox.Show(had || extra > 0 ? "Your DualSense is visible to games again." : "Nothing to restore: no DualSense is hidden.", "Joyy");
             return 0;
         }
         catch (Exception ex)
