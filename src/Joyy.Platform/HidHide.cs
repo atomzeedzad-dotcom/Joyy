@@ -58,13 +58,39 @@ public sealed partial class HidHideCli : IHidHide
     }
 
     public bool IsCloakOn() => Run("--cloak-state").Trim() == "--cloak-on";
-    public void SetCloak(bool on) => Run(on ? "--cloak-on" : "--cloak-off");
+    public void SetCloak(bool on)
+    {
+        if (on)
+            Run("--cloak-on");
+        else
+            Undo("cloak-off", () => HidHideDriver.SetCloak(false), "--cloak-off");
+    }
     public IReadOnlyList<string> HiddenDevices() => ParseList(Run("--dev-list"), "--dev-hide");
     public void Hide(string instancePath) => Run("--dev-hide", instancePath);
-    public void Unhide(string instancePath) => Run("--dev-unhide", instancePath);
+    public void Unhide(string instancePath) =>
+        Undo($"unhide \"{instancePath}\"", () => HidHideDriver.Unhide(instancePath), "--dev-unhide", instancePath);
     public IReadOnlyList<string> RegisteredApps() => ParseList(Run("--app-list"), "--app-reg");
     public void RegisterApp(string path) => Run("--app-reg", path);
-    public void UnregisterApp(string path) => Run("--app-unreg", path);
+    public void UnregisterApp(string path) =>
+        Undo($"app-unreg \"{path}\"", () => HidHideDriver.UnregisterApp(path), "--app-unreg", path);
+
+    /// <summary>
+    /// Everything that gives the controller back goes to the driver first, because that also works
+    /// while Windows is shutting down; the CLI is the fallback.
+    /// </summary>
+    void Undo(string what, Action direct, params string[] cli)
+    {
+        try
+        {
+            direct();
+            _log?.Invoke($"HidHide driver: {what} -> ok");
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            _log?.Invoke($"HidHide driver: {what} failed ({ex.Message}); using HidHideCLI");
+            Run(cli);
+        }
+    }
 
     public IReadOnlyList<HidDeviceInfo> GamingDevices()
     {

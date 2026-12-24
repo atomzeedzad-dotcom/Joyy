@@ -1,4 +1,5 @@
 ﻿using Joyy.Platform;
+using Microsoft.Win32;
 
 namespace Joyy.App;
 
@@ -14,8 +15,21 @@ internal static class StartupShortcut
 
     public static bool Exists => File.Exists(Path);
 
-    /// <summary>True when either mechanism is on.</summary>
-    public static bool IsEnabled => StartupRegistration.IsEnabled || Exists;
+    // Where Windows (Settings > Apps > Startup, Task Manager) records its own on/off switch.
+    const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
+
+    /// <summary>The shortcut exists but was switched off in Windows: first byte odd means disabled.</summary>
+    static bool DisabledInWindows
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(ApprovedKey);
+            return key?.GetValue("Joyy.lnk") is byte[] { Length: > 0 } state && (state[0] & 1) != 0;
+        }
+    }
+
+    /// <summary>True when Joyy really starts with Windows, so the setting never claims it does after it was switched off there.</summary>
+    public static bool IsEnabled => Exists ? !DisabledInWindows : StartupRegistration.IsEnabled;
 
     /// <summary>Turns both on (pointing at <paramref name="exePath"/>) or both off.</summary>
     public static void Set(bool enabled, string exePath)
@@ -39,5 +53,9 @@ internal static class StartupShortcut
         link.IconLocation = exePath + ",0";
         link.WindowStyle = 7; // minimized: no console or window flash
         link.Save();
+
+        // Turning it on in Joyy also clears an "off" set in Windows, or the shortcut would be ignored.
+        using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey, writable: true);
+        approved?.DeleteValue("Joyy.lnk", throwOnMissingValue: false);
     }
 }

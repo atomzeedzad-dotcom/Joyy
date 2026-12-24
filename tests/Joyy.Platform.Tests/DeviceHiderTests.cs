@@ -255,6 +255,16 @@ public sealed class DeviceHiderTests : IDisposable
     }
 
     [Fact]
+    public void Driver_lists_survive_a_round_trip_and_ignore_padding()
+    {
+        var padded = HidHideDriver.ToMultiString(new[] { UsbPad, UsersOwnDevice }).Concat(new byte[40]).ToArray();
+        Assert.Equal(new[] { UsbPad, UsersOwnDevice }, HidHideDriver.ParseMultiString(padded));
+
+        // An emptied list is still one terminator, which is what the driver expects.
+        Assert.Equal(new byte[] { 0, 0 }, HidHideDriver.ToMultiString(Array.Empty<string>()));
+    }
+
+    [Fact]
     public void Parses_cli_list_output()
     {
         string output = "--dev-hide \"HID\\VID_054C&PID_0CE6&MI_03\\8&22953b1d&0&0000\"\r\n--dev-hide \"HID\\X\"\r\n";

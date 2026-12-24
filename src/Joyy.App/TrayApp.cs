@@ -40,7 +40,7 @@ internal sealed class TrayApp : ApplicationContext, IAppActions
     IReadOnlyList<string> _conflicts = Array.Empty<string>();
     long _ticks;
     bool _toldAboutTray;
-    bool _shutDown;
+    volatile bool _shutDown;
 
     public TrayApp(bool startHidden, EventWaitHandle showSignal, EventWaitHandle quitSignal)
     {
@@ -292,6 +292,8 @@ internal sealed class TrayApp : ApplicationContext, IAppActions
 
     void UpdateHiding(bool want, bool recover)
     {
+        if (_shutDown)
+            return; // Shutdown has given the DualSense back; don't hide it again
         void Post(HostEventKind kind, string message) => _ui.Post(_ => Report(kind, message), null);
         try
         {
@@ -440,15 +442,15 @@ internal sealed class TrayApp : ApplicationContext, IAppActions
             return;
         _shutDown = true;
         _timer.Stop();
-        _host.Dispose(); // unplugs the virtual controller
 
-        // Give the DualSense back to games. If this fails (or Joyy is killed before getting here),
-        // the journal makes the next start, or "Joyy.exe --restore", finish the job.
+        // Give the DualSense back first: at Windows shutdown there are only seconds, and HidHide
+        // would keep it hidden after the restart. If this fails (or Joyy is killed before getting
+        // here), the journal makes the next start, or "Joyy.exe --restore", finish the job.
         if (_hider is not null)
         {
             try
             {
-                _hidingWork.Wait(TimeSpan.FromSeconds(10));
+                _hidingWork.Wait(TimeSpan.FromSeconds(3));
                 _hider.Restore();
                 _log.Write("INFO", "DualSense visibility restored on exit");
             }
@@ -457,6 +459,7 @@ internal sealed class TrayApp : ApplicationContext, IAppActions
                 _log.Write("ERROR", $"Could not restore DualSense visibility on exit: {ex.Message}");
             }
         }
+        _host.Dispose(); // unplugs the virtual controller
         _showWait.Unregister(null);
         _quitWait.Unregister(null);
         _store.Dispose();
