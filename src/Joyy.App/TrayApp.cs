@@ -86,7 +86,9 @@ internal sealed class TrayApp : ApplicationContext, IAppActions
             (_, _) => _ui.Post(_ => Exit(), null), null, Timeout.Infinite, executeOnlyOnce: true);
 
         Application.ApplicationExit += (_, _) => Shutdown();
-        SystemEvents.SessionEnding += (_, _) => Shutdown();
+        // Exit, not just Shutdown: if the user cancels the Windows shutdown, a half-stopped Joyy would
+        // stay behind and block every new start.
+        SystemEvents.SessionEnding += (_, _) => Exit();
 
         if (!startHidden && !_config.StartMinimized)
             ShowWindow();
